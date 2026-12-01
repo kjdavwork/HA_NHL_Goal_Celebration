@@ -2,14 +2,14 @@
 
 **Transform your home into a stadium when your favorite NHL team scores!**
 
-Goal video, flashing lights in your team's colors, and a spoken announcement of the scorer, assists, time and period, timed to match your TV stream's delay.
+Goal video, flashing lights in your team's colors, and a spoken announcement of the scorer, assists, time and period.
 
 ---
 
 ## 🎯 What It Does
 
 When your NHL team scores:
-- 🔊 **Goal video plays** on your speaker or display, about 45 seconds after the goal so it lines up with your stream
+- 🔊 **Goal video plays** on your speaker or display (see [Timing](#-timing) for when)
 - 💡 **Smart lights flash** in team colors
 - 📢 **TTS announces** the scorer, time and period, then the assists
 - 🏆 **Win celebration** with a win video, light show and the final score
@@ -33,10 +33,10 @@ When your NHL team scores:
 
 - **Home Assistant 2024.10 or newer** (the YAML uses the newer `triggers:` / `actions:` format)
 - **[Team Tracker](https://github.com/vasqued2/ha-teamtracker)** (ESPN data, install via HACS)
-- **[hass-nhlapi](https://github.com/JayBlackedOut/hass-nhlapi)** (NHL API data, install via HACS)
+- **[hass-nhlapi](https://github.com/JayBlackedOut/hass-nhlapi)** (NHL API data, install via HACS; set its live polling interval to 5 seconds)
 - A smart light with color support (LIFX, Hue, etc.)
 - A Google Home / Nest / Chromecast speaker or display (plays YouTube via cast)
-- A TTS service (Amazon Polly is used here; others work with a small change)
+- A TTS service. The files use Amazon Polly (needs an AWS account; the [Setup Guide](NHL_Goal_Celebration_Setup_Guide.md#5-a-tts-text-to-speech-service) shows how to set it up). Google Translate TTS (free, built in) works with a small change.
 
 **Tested with:** Home Assistant 2026.10.1, Team Tracker v0.18.4, hass-nhlapi v1.2.1b (pre-release, 5-second update interval), Google Home display, LIFX bulb, Amazon Polly.
 
@@ -79,6 +79,17 @@ When your team's score goes up, the script:
 
 ---
 
+## 🕒 Timing
+
+The celebration is **not** instant. It usually starts about **2 minutes after the real goal**:
+
+- ESPN's score update (the trigger) normally arrives **1–1.5 minutes** after the goal, and now and then 3 minutes or more.
+- The script then waits **45 seconds** (`stream_delay_seconds`) while it collects the scorer details.
+
+On a streaming service (often 30–60+ seconds behind live) that lands a little after you see the goal, like an arena taking its time with the announcement. On cable or over-the-air TV, which run only a few seconds behind, expect it a minute or two after you've seen the goal.
+
+---
+
 ## 🏒 Tested With
 
 - **V34 (2025–26 season):** 10+ games, 40+ goals, 97.6% of goals announced correctly
@@ -89,6 +100,7 @@ When your team's score goes up, the script:
 
 ## ⚠️ Known Limitations
 
+- **Delay:** the celebration comes about 2 minutes after the goal, sometimes more (see [Timing](#-timing)).
 - **Goals close together:** a celebration takes about 2 minutes. A second goal during that time doesn't get its own celebration.
 - **Opponent scores right after you:** if the other team scores within about 45 seconds, ESPN's latest play may be their goal, and the wrong scorer could be announced. Rare.
 - **No clock from the NHL API:** when the NHL API fallback is used, the announcement gives the period but not the time.
