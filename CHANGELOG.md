@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased (documentation)
+
+- **Amazon Polly setup** added to the Setup Guide: a Polly-only AWS user, keys in `secrets.yaml`, the `tts:` config, cost, and a warning about debug logging exposing the key ID.
+- **hass-nhlapi:** how to set the 5-second live polling interval (the default is every second), and the team abbreviation list.
+- **Timing:** new section. The celebration usually starts about 2 minutes after the real goal (ESPN's score update lags 1–1.5 minutes, plus the 45-second wait), not 45 seconds as the docs said before.
+- **Troubleshooting:** what to do when the YouTube cast fails (`screen_ids parameter error`), which stops the whole celebration.
+- No changes to the YAML files.
+
 ## v36.1 (November 2026)
 
 - **Win celebration V1.6 is no longer beta.** It ran in a real game on November 5, 2026: the win video, light show and the full final-score announcement all worked.

@@ -1,6 +1,6 @@
 # NHL Goal Celebration - User Setup Guide
 
-Transform your home into a stadium! Get a goal video, flashing lights, and announcements when your favorite NHL team scores, timed to match your TV stream.
+Transform your home into a stadium! Get a goal video, flashing lights, and announcements when your favorite NHL team scores.
 
 **Version:** goal script V36, win celebration V1.6. See [CHANGELOG.md](CHANGELOG.md).
 
@@ -9,7 +9,7 @@ Transform your home into a stadium! Get a goal video, flashing lights, and annou
 ## 🎯 What This Does
 
 When your NHL team scores a goal:
-1. **🔊 Goal video** - a YouTube goal horn/song plays on your speaker for 30 seconds, starting about 45 seconds after the goal (to line up with your stream)
+1. **🔊 Goal video** - a YouTube goal horn/song plays on your speaker for 30 seconds, usually starting about 2 minutes after the real goal (see [Timing](#-timing))
 2. **💡 Light show** - your light flashes in team colors while the video plays
 3. **📢 Announcement** - "Tampa Bay Lightning goal! At 14:32 of the second period. Scored by Nikita Kucherov!" followed by "Assisted by Brandon Hagel, and Victor Hedman!"
 4. **🎊 Win celebration (optional)** - a win video, light show and the final score after a win
@@ -47,9 +47,10 @@ Gives the scorer, assists and jersey numbers when ESPN is slow.
 
 **Install:**
 - HACS → search **NHL API** (hass-nhlapi) → Download → restart Home Assistant. If it isn't listed, add `https://github.com/JayBlackedOut/hass-nhlapi` as a custom repository (HACS → ⋮ → Custom repositories, type Integration). To get a pre-release like v1.2.1b, pick it under **Redownload → Version**.
-- Settings → Devices & Services → Add Integration → **NHL API** → choose your team
+- Settings → Devices & Services → Add Integration → **NHL API** → enter your team's abbreviation (listed in the integration's [teams.md](https://github.com/JayBlackedOut/hass-nhlapi/blob/master/teams.md), for example `TBL`)
+- In the same dialog, set the optional **live game polling interval** to **5** seconds. If you leave it empty, it polls every second during games, which is more than needed (the NHL only updates its data about every 15 seconds).
 
-Project page: https://github.com/JayBlackedOut/hass-nhlapi. Tested with v1.2.1b (a pre-release) with a 5-second update interval.
+Project page: https://github.com/JayBlackedOut/hass-nhlapi. Tested with v1.2.1b (a pre-release). The script only reads the sensor's attributes, so the current stable release (v1.2.0) should also work, but it hasn't been tested.
 
 **Check it:** Developer Tools → States → find your sensor (this guide uses `sensor.lightning_nhl`). During a game it should have `scoring_player_name`, `assist1_player_name`, `goal_tracked_team`, `home_score` and `away_score`.
 
@@ -65,7 +66,42 @@ A Google Home / Nest speaker or display, or a Chromecast. The goal video is play
 
 ### 5. A TTS (text-to-speech) service
 
-This guide uses **Amazon Polly** (voice "Matthew", neural engine), which needs an AWS account. Google Translate TTS (free, built in) and others work too; see [Using a different TTS service](#change-the-tts-service).
+This guide uses **Amazon Polly** (voice "Matthew", neural engine), which needs an AWS account. Google Translate TTS (free, built in) and others work too; see [Change the TTS service](#change-the-tts-service). If you'd rather not set up AWS, use Google Translate and skip the rest of this section.
+
+**Setting up Amazon Polly:**
+
+1. **Create an AWS user just for Home Assistant.** In the AWS console go to **IAM → Users → Create user** (no console access needed). Give it permission to use Polly only, for example this inline policy:
+   ```json
+   {
+     "Version": "2012-10-17",
+     "Statement": [
+       { "Effect": "Allow", "Action": ["polly:SynthesizeSpeech", "polly:DescribeVoices"], "Resource": "*" }
+     ]
+   }
+   ```
+   With Polly-only access, the worst a leaked key can do is run up Polly charges.
+2. **Create an access key** for that user (Security credentials → Create access key → "Application running outside AWS"). Copy the access key ID and secret.
+3. **Put the keys in `secrets.yaml`**, not directly in `configuration.yaml`, so they don't end up in backups or screenshots you share:
+   ```yaml
+   # secrets.yaml
+   polly_access_key_id: YOUR_ACCESS_KEY_ID
+   polly_secret_access_key: YOUR_SECRET_ACCESS_KEY
+   ```
+4. **Add Polly to `configuration.yaml`:**
+   ```yaml
+   tts:
+     - platform: amazon_polly
+       aws_access_key_id: !secret polly_access_key_id
+       aws_secret_access_key: !secret polly_secret_access_key
+       region_name: us-east-1
+       voice: Matthew
+       engine: neural
+   ```
+5. **Restart Home Assistant.** The action `tts.amazon_polly_say` should now exist (Developer Tools → Actions). Test it on your speaker with a short message.
+
+**Cost:** Polly charges per character spoken. A season of goal and win announcements is a few thousand characters, so expect cents (neural voices are about $16 per million characters, and new accounts get a free tier). An AWS budget alert (Billing → Budgets) is a good safety net.
+
+**Don't turn on debug logging** for `amazon_polly`, `boto3` or `botocore` in `logger:`. It writes your access key ID into the Home Assistant log.
 
 ---
 
@@ -242,9 +278,9 @@ Search the script for `media_id` and replace the video ID (Step 2). Change `goal
 
 ### Streaming delay
 
-Change `stream_delay_seconds` to match how far your TV or stream is behind live (30–60 seconds is typical). Start with 45 and adjust after a game or two: if the video starts before you see the goal on TV, make it longer.
+`stream_delay_seconds` is the wait between the score change and the video. Start with 45 and adjust after a game or two: if the video starts before you see the goal on TV, make it longer.
 
-The ESPN check always runs for 45 seconds whatever this is set to, and the announcement comes only after both the check and the video have finished.
+Keep in mind the score change itself already arrives 1–1.5 minutes after the goal (see [Timing](#-timing)), so a cable viewer can't get the celebration sooner by lowering this. Going under 45 starts the video sooner, but the ESPN check always runs for 45 seconds, and the announcement comes only after both the check and the video have finished.
 
 ### Change the TTS service
 
@@ -269,6 +305,20 @@ Set `light` to a light group (Settings → Devices & Services → Helpers → Cr
 3. **Does the script's entity ID match?** It must be `script.nhl_goal_celebration` (Step 3, item 9).
 4. **Check the trace:** Settings → Automations → your automation → ⋮ → **Traces** shows each run and why it stopped.
 5. **Check the logs:** Settings → System → Logs.
+
+### Nothing happens after the 45-second wait (no video, lights or announcement)
+
+Check the script's trace (Settings → Automations & Scenes → Scripts → NHL Goal Celebration → ⋮ → **Traces**) and the logs. If the YouTube step failed with something like:
+
+```
+400 Client Error: screen_ids parameter error ... get_lounge_token_batch
+```
+
+or a `Failed to update screen_id` warning, the speaker's YouTube cast session got into a bad state. The script stops at that step, so the lights, announcement and debug notification never happen. To fix it:
+
+1. Turn the speaker off and on again from Home Assistant (or unplug it for a few seconds).
+2. Play the video by hand to check: Developer Tools → Actions → `media_player.play_media` with your speaker, content type `cast`, and the same `media_content_id` as in the script.
+3. It's more likely if the speaker was left on from an earlier cast, or right after network changes on your side.
 
 ### Video plays but no announcement
 
@@ -300,6 +350,17 @@ A celebration takes about 2 minutes, and a new goal during that time is skipped 
 
 ---
 
+## 🕒 Timing
+
+The celebration is **not** instant. It usually starts about **2 minutes after the real goal**:
+
+- ESPN's score update (what triggers the automation) normally arrives **1–1.5 minutes** after the goal, and now and then 3 minutes or more.
+- The script then waits `stream_delay_seconds` (45 s) while it collects the scorer details.
+
+On a streaming service (often 30–60+ seconds behind live) that lands a little after you see the goal, like an arena taking its time with the announcement. On cable or over-the-air TV, which run only a few seconds behind, expect it a minute or two after you've seen the goal.
+
+---
+
 ## 📊 How It Works
 
 **The challenge:** ESPN's `last_play` updates at unpredictable times. Sometimes it shows the goal right away, sometimes after 30+ seconds, and sometimes (for example some overtime winners) never.
@@ -319,6 +380,8 @@ A celebration takes about 2 minutes, and a new goal during that time is skipped 
 
 ## ⚠️ Known Limitations
 
+- **Delay:** the celebration comes about 2 minutes after the goal, sometimes more (see [Timing](#-timing)).
+- **A failed YouTube cast stops the celebration:** see [Nothing happens after the 45-second wait](#nothing-happens-after-the-45-second-wait-no-video-lights-or-announcement).
 - **Goals close together:** a celebration takes about 2 minutes, and a second goal during that time doesn't get its own celebration. (The automation's `mode: single` also stops a score that briefly flickers from being celebrated twice.)
 - **Opponent scores right after you:** if the other team scores within about 45 seconds, ESPN's latest play may be their goal and the wrong scorer could be announced. Rare.
 - **No clock from the NHL API:** when the fallback is used, the announcement gives the period but not the time.
